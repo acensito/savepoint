@@ -403,6 +403,12 @@ html.games-text-view #view-list table .js-list-cover {
     display: none;
 }
 
+/* Columna "Notas" (campo notes): en la vista lista y en la compacta.
+   La de solo texto la oculta. */
+html.games-text-view #view-list table .js-list-notes-col {
+    display: none;
+}
+
 /* Casillas de selección de la colección (acciones en bloque): ocultas por
    defecto para no ocupar espacio permanentemente en cada fila/tarjeta, solo
    visibles al activar el "modo selección" (botón junto a "Añadir Juego"). */

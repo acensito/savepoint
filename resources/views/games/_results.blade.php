@@ -133,6 +133,7 @@
                         <th scope="col" class="px-6 py-3.5 text-center text-xs font-semibold text-slate-400 uppercase tracking-wider">Conservación</th>
                         <th scope="col" class="px-6 py-3.5 text-right text-xs font-semibold text-slate-400 uppercase tracking-wider">Precio</th>
                         <th scope="col" class="px-6 py-3.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Fecha compra</th>
+                        <th scope="col" class="js-list-notes-col px-6 py-3.5 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider">Notas</th>
                         <th scope="col" class="px-6 py-3.5 w-10"><span class="sr-only">Editar</span></th>
                     </tr>
                 </thead>
@@ -206,6 +207,19 @@
                                 {{ $game->purchase_date?->format('d/m/Y') ?? '—' }}
                             </td>
 
+                            <!-- Notas: en la vista lista y la
+                                 compacta; la de solo texto la oculta por CSS (ver
+                                 .js-list-notes-col en app.css). Recortada a una línea con
+                                 el texto completo en el title, para que una nota larga no
+                                 ensanche la tabla. -->
+                            <td class="js-list-notes-col px-6 py-4 text-sm text-slate-400">
+                                @if($game->notes)
+                                    <span class="block max-w-xs truncate" title="{{ $game->notes }}">{{ $game->notes }}</span>
+                                @else
+                                    —
+                                @endif
+                            </td>
+
                             <!-- Editar: enlace directo, sin pasar antes por la ficha de
                                  detalle (issue #182). redirect_to lleva la URL completa de
                                  este listado (filtros, orden y página incluidos) para volver
@@ -219,7 +233,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-6 py-12">
+                            <td colspan="11" class="px-6 py-12">
                                 @include('games._empty-state')
                             </td>
                         </tr>
