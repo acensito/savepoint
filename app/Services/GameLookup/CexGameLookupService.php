@@ -64,6 +64,7 @@ class CexGameLookupService implements GameLookupInterface
                 ean: isset($hit['boxId']) && $hit['boxId'] !== '' ? (string) $hit['boxId'] : null,
                 coverUrl: $hit['imageUrls']['large'] ?? $hit['imageUrls']['medium'] ?? $hit['imageUrls']['small'] ?? null,
                 platform: $this->platformFromCategory($hit['categoryFriendlyName'] ?? null),
+                prices: $this->pricesFromHit($hit),
             ))
             ->filter(fn (GameLookupResult $result) => $result->title !== '')
             ->values()
@@ -96,6 +97,34 @@ class CexGameLookupService implements GameLookupInterface
             title: trim((string) $best['boxName']),
             price: (float) $best['sellPrice'],
         );
+    }
+
+    /**
+     * Precios de venta en tienda, de compra a cambio de vale y de compra en
+     * efectivo. Los de compra salen de los campos "...Calculated" (los
+     * "cashBuyPrice"/"exchangePrice" a secas vienen a 0 en el índice) y solo
+     * valen si CEX compra ese título (boxBuyAllowed); igual con la venta
+     * (boxSaleAllowed). Un precio a 0 no es un precio, se trata como ausente.
+     *
+     * @param  array<string, mixed>  $hit
+     */
+    private function pricesFromHit(array $hit): ?CexPrices
+    {
+        $price = function (string $field, string $allowedFlag) use ($hit): ?float {
+            if (! is_numeric($hit[$field] ?? null) || (float) $hit[$field] <= 0) {
+                return null;
+            }
+
+            return ($hit[$allowedFlag] ?? 1) == 1 ? (float) $hit[$field] : null;
+        };
+
+        $prices = new CexPrices(
+            sell: $price('sellPrice', 'boxSaleAllowed'),
+            exchange: $price('exchangePriceCalculated', 'boxBuyAllowed'),
+            cash: $price('cashPriceCalculated', 'boxBuyAllowed'),
+        );
+
+        return $prices->hasAny() ? $prices : null;
     }
 
     /**

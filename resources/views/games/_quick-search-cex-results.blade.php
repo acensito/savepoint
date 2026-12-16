@@ -10,7 +10,8 @@
     @foreach($externalResults as $result)
         <li>
             <button type="button" class="js-cex-result w-full flex items-center gap-3 px-4 py-2.5 hover:bg-slate-800 transition-colors text-left"
-                data-title="{{ $result->title }}" data-ean="{{ $result->ean }}" data-cover="{{ $result->coverUrl }}" data-platform="{{ $result->platform }}">
+                data-title="{{ $result->title }}" data-ean="{{ $result->ean }}" data-cover="{{ $result->coverUrl }}" data-platform="{{ $result->platform }}"
+                data-price-sell="{{ $result->prices?->sell }}" data-price-exchange="{{ $result->prices?->exchange }}" data-price-cash="{{ $result->prices?->cash }}">
                 @if($result->coverUrl)
                     <img src="{{ $result->coverUrl }}" alt="" class="w-10 h-10 object-cover rounded-lg border border-slate-700 shrink-0">
                 @else
@@ -26,6 +27,9 @@
                             <span class="text-xs text-slate-500">EAN {{ $result->ean }}</span>
                         @endif
                     </div>
+                    @if($result->prices)
+                        <x-cex-prices :prices="$result->prices" variant="inline" class="mt-0.5 block" />
+                    @endif
                 </div>
                 <x-gicon name="chevron_right" class="text-[16px] text-slate-600 shrink-0" />
             </button>
@@ -49,6 +53,7 @@
                 <span id="cex-preview-platform" class="hidden text-[10px] font-semibold uppercase tracking-wide text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 rounded px-1.5 py-0.5"></span>
                 <div id="cex-preview-ean" class="text-sm text-slate-500"></div>
             </div>
+            <div id="cex-preview-prices" class="hidden mt-2 text-xs text-slate-400 tabular-nums"></div>
             <p class="text-xs text-slate-500 mt-2">Comprueba que los datos coinciden antes de darlo de alta: la búsqueda es de CEX, no de tu colección.</p>
         </div>
     </div>

@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Game;
 use App\Services\GameLookup\GameLookupInterface;
 use App\Services\GameLookup\GameLookupResult;
+use App\Services\GameLookup\TitleMatcher;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -35,7 +37,10 @@ class SearchController extends Controller
      */
     private const MAX_EXTERNAL_SUGGESTIONS_WITH_LOCAL_MATCHES = 2;
 
-    public function __construct(private readonly GameLookupInterface $gameLookup) {}
+    public function __construct(
+        private readonly GameLookupInterface $gameLookup,
+        private readonly TitleMatcher $titleMatcher,
+    ) {}
 
     /**
      * Resultados en vivo para la búsqueda rápida (Ctrl+K): mismo criterio de
@@ -98,6 +103,23 @@ class SearchController extends Controller
             ? $this->gameLookup->search($query)
             : [];
 
+        // Escaneo de un EAN: la ficha de precios sale del resultado de CEX que
+        // corresponde a ese código (antes de que el filtro de más abajo
+        // descarte los títulos ya poseídos, que es justo el caso que
+        // interesa aquí). Si no hay ninguno con ese EAN exacto, el primero
+        // es lo más parecido que CEX ha devuelto para el código.
+        $scanMatch = $isEan
+            ? (collect($externalResults)->first(fn (GameLookupResult $r) => $r->ean === $query) ?? ($externalResults[0] ?? null))
+            : null;
+
+        // Muchas altas no llevan EAN (CSV, alta rápida), así que un escaneo no
+        // las encuentra por código: si no hay coincidencia exacta, se busca
+        // por título parecido al que CEX da para ese EAN. Solo son "posibles"
+        // coincidencias, la vista las presenta para que el usuario confirme.
+        $titleMatches = ($isEan && $games->isEmpty() && $scanMatch !== null)
+            ? $this->possibleTitleMatches($scanMatch->title)
+            : collect();
+
         if ($games->isNotEmpty() && ! empty($externalResults)) {
             // Con coincidencias locales, CEX es solo un complemento: se
             // descartan las sugerencias que ya son un título que el usuario
@@ -125,7 +147,32 @@ class SearchController extends Controller
         ]));
 
         return view('games._quick-search-results', compact(
-            'games', 'query', 'isEan', 'externalResults', 'hasFilters', 'viewAllUrl',
+            'games', 'query', 'isEan', 'externalResults', 'hasFilters', 'viewAllUrl', 'scanMatch', 'titleMatches',
         ));
+    }
+
+    /**
+     * Juegos de la colección (no de la lista de deseos) cuyo título se parece
+     * al de CEX. Se compara en PHP, no en SQL: el filtro por similitud de
+     * texto de Postgres (pg_trgm) no existe en SQLite, que es lo que usan
+     * los tests, y una colección de unos pocos miles de títulos no
+     * justifica la complejidad.
+     *
+     * @return Collection<int, Game>
+     */
+    private function possibleTitleMatches(string $cexTitle): Collection
+    {
+        return Game::where('user_id', auth()->id())
+            ->where('status', '!=', 'wishlist')
+            ->select(['id', 'title', 'cover', 'platform_id', 'rating', 'price_paid', 'status'])
+            ->with([
+                'platform:id,name,label,bg_color,text_color,border_color,manufacturer_id',
+                'platform.manufacturer:id,bg_color,text_color,border_color',
+            ])
+            ->get()
+            ->filter(fn (Game $game) => $this->titleMatcher->matches($game->title, $cexTitle))
+            ->sortByDesc(fn (Game $game) => $this->titleMatcher->similarity($game->title, $cexTitle))
+            ->take(self::MAX_RESULTS)
+            ->values();
     }
 }

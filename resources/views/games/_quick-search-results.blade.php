@@ -6,6 +6,7 @@
          ni el de "dar de alta a mano" de más abajo. --}}
     <p class="px-4 py-10 text-center text-sm text-slate-500">Sin resultados con los filtros seleccionados.</p>
 @elseif($games->isEmpty())
+    @include('games._quick-search-scan')
     <div class="px-4 py-4 text-center">
         <p class="text-sm text-slate-500">
             {{ $isEan ? 'Ningún juego con ese código de barras en tu colección.' : "Sin resultados para «{$query}»." }}
@@ -30,6 +31,7 @@
         </a>
     </div>
 @else
+    @include('games._quick-search-scan')
     <ul class="py-2">
         @foreach($games as $game)
             <li>

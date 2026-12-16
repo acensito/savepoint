@@ -228,4 +228,60 @@ class CexGameLookupServiceTest extends TestCase
     {
         $this->assertNull($this->makeService()->currentPrice('   '));
     }
+
+    public function test_search_maps_the_three_cex_prices(): void
+    {
+        Http::fake([
+            'search.webuy.io/*' => Http::response([
+                'hits' => [[
+                    'boxName' => 'Hollow Knight',
+                    'boxId' => '1',
+                    'sellPrice' => 25,
+                    'exchangePriceCalculated' => 14.5,
+                    'cashPriceCalculated' => 10,
+                    'exchangePrice' => 0,
+                    'cashBuyPrice' => 0,
+                ]],
+            ], 200),
+        ]);
+
+        $prices = $this->makeService()->search('Hollow Knight')[0]->prices;
+
+        $this->assertSame(25.0, $prices->sell);
+        $this->assertSame(14.5, $prices->exchange);
+        $this->assertSame(10.0, $prices->cash);
+    }
+
+    public function test_search_leaves_buy_prices_empty_when_cex_does_not_buy_the_title(): void
+    {
+        Http::fake([
+            'search.webuy.io/*' => Http::response([
+                'hits' => [[
+                    'boxName' => 'Hollow Knight',
+                    'boxId' => '1',
+                    'sellPrice' => 25,
+                    'exchangePriceCalculated' => 14,
+                    'cashPriceCalculated' => 10,
+                    'boxBuyAllowed' => 0,
+                ]],
+            ], 200),
+        ]);
+
+        $prices = $this->makeService()->search('Hollow Knight')[0]->prices;
+
+        $this->assertSame(25.0, $prices->sell);
+        $this->assertNull($prices->exchange);
+        $this->assertNull($prices->cash);
+    }
+
+    public function test_search_has_no_prices_when_every_price_is_zero_or_missing(): void
+    {
+        Http::fake([
+            'search.webuy.io/*' => Http::response([
+                'hits' => [['boxName' => 'Hollow Knight', 'boxId' => '1', 'sellPrice' => 0]],
+            ], 200),
+        ]);
+
+        $this->assertNull($this->makeService()->search('Hollow Knight')[0]->prices);
+    }
 }
