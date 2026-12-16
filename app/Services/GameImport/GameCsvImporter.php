@@ -43,6 +43,13 @@ class GameCsvImporter
         'missing' => 'missing',
         'folleto' => 'booklet',
         'booklet' => 'booklet',
+        // La edición no trajo manual de serie (distinto de "Sin manual", que
+        // es que falta). "NT" ("no trae") es la abreviatura de la hoja de
+        // cálculo original; "no incluido" es lo que escribe el export.
+        'no incluido' => 'not_included',
+        'nt' => 'not_included',
+        'no trae' => 'not_included',
+        'not_included' => 'not_included',
     ];
 
     /**

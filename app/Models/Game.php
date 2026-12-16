@@ -137,7 +137,12 @@ class Game extends Model
         'finished' => 'Terminado',
     ];
 
-    public const MANUAL_STATUSES = ['included', 'missing', 'booklet'];
+    /**
+     * 'missing' = la edición traía manual pero falta en esta copia (defecto);
+     * 'not_included' = la edición nunca trajo manual de serie (no es un
+     * defecto, p. ej. muchos juegos de PS Vita).
+     */
+    public const MANUAL_STATUSES = ['included', 'missing', 'booklet', 'not_included'];
 
     /**
      * Igual que PLAY_STATUS_LABELS: antes repetida en games/_form.blade.php,
@@ -150,6 +155,7 @@ class Game extends Model
         'included' => 'Con Manual',
         'missing' => 'Sin Manual',
         'booklet' => 'Folleto',
+        'not_included' => 'No incluido',
     ];
 
     public const RATING_MIN = 1;

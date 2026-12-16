@@ -253,6 +253,20 @@ class GameImportControllerTest extends TestCase
         $this->assertDatabaseCount('games', 1);
     }
 
+    public function test_import_maps_manual_not_included_separately_from_missing(): void
+    {
+        $user = User::factory()->create();
+
+        $csv = "Título,Manual\r\nGravity Rush,NT\r\nTearaway,No incluido\r\nKillzone,Sin manual\r\n";
+
+        $response = $this->actingAs($user)->post('/games/import', ['file' => $this->csvFile($csv)]);
+
+        $this->importStatus($response)->assertJsonPath('imported', 3);
+        $this->assertDatabaseHas('games', ['title' => 'Gravity Rush', 'manual_status' => 'not_included']);
+        $this->assertDatabaseHas('games', ['title' => 'Tearaway', 'manual_status' => 'not_included']);
+        $this->assertDatabaseHas('games', ['title' => 'Killzone', 'manual_status' => 'missing']);
+    }
+
     public function test_import_supports_semicolon_delimited_files(): void
     {
         $user = User::factory()->create();
