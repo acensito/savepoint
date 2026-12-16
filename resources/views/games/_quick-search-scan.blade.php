@@ -23,7 +23,7 @@
                     </p>
                 @elseif($titleMatches->isNotEmpty())
                     <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-400">
-                        <x-gicon name="info" class="text-[14px]" /> Posible coincidencia por título
+                        <x-gicon name="info" class="text-[14px]" /> Posible coincidencia por título (puede ser otra región)
                     </p>
                 @else
                     <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-400">
@@ -48,7 +48,13 @@
                             <x-game-cover :game="$game" size="sm" />
                             <div class="flex-1 min-w-0">
                                 <div class="text-sm font-medium text-slate-100 truncate">{{ $game->title }}</div>
-                                <x-platform-chip :platform="$game->platform" class="mt-1 !px-1.5 !py-0.5 !text-[10px]" />
+                                <div class="mt-1 flex items-center gap-2">
+                                    <x-platform-chip :platform="$game->platform" class="!px-1.5 !py-0.5 !text-[10px]" />
+                                    <span class="text-[11px] text-slate-400">{{ $game->region ?? 'Región sin indicar' }}</span>
+                                    @if($game->ean && $game->ean !== $query)
+                                        <span class="text-[11px] text-slate-500">EAN {{ $game->ean }}</span>
+                                    @endif
+                                </div>
                             </div>
                         </a>
                     </li>

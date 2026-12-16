@@ -112,10 +112,12 @@ class SearchController extends Controller
             ? (collect($externalResults)->first(fn (GameLookupResult $r) => $r->ean === $query) ?? ($externalResults[0] ?? null))
             : null;
 
-        // Muchas altas no llevan EAN (CSV, alta rápida), así que un escaneo no
-        // las encuentra por código: si no hay coincidencia exacta, se busca
-        // por título parecido al que CEX da para ese EAN. Solo son "posibles"
-        // coincidencias, la vista las presenta para que el usuario confirme.
+        // El EAN cambia según la región/edición (PAL-ES, PAL-DE, PAL-UK...) y
+        // muchas altas ni lo llevan (CSV, alta rápida): un escaneo puede no
+        // encontrar por código un juego que sí se tiene. Si no hay
+        // coincidencia exacta, se busca por título parecido al que CEX da
+        // para ese EAN. Solo son "posibles" coincidencias: la vista enseña la
+        // región de cada copia para que el usuario confirme si es la misma.
         $titleMatches = ($isEan && $games->isEmpty() && $scanMatch !== null)
             ? $this->possibleTitleMatches($scanMatch->title)
             : collect();
@@ -164,7 +166,7 @@ class SearchController extends Controller
     {
         return Game::where('user_id', auth()->id())
             ->where('status', '!=', 'wishlist')
-            ->select(['id', 'title', 'cover', 'platform_id', 'rating', 'price_paid', 'status'])
+            ->select(['id', 'title', 'cover', 'platform_id', 'rating', 'price_paid', 'status', 'region', 'ean'])
             ->with([
                 'platform:id,name,label,bg_color,text_color,border_color,manufacturer_id',
                 'platform.manufacturer:id,bg_color,text_color,border_color',

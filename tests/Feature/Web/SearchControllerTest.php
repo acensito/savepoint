@@ -268,6 +268,25 @@ class SearchControllerTest extends TestCase
         $response->assertSee('48,00 €');
     }
 
+    public function test_scanning_another_regions_ean_finds_the_owned_copy_by_title_and_shows_its_region(): void
+    {
+        // El EAN escaneado es el de la edición PAL-UK; la copia que se tiene
+        // es la PAL-DE, con otro EAN: solo se puede reconocer por título.
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create([
+            'title' => 'Zelda Breath of the Wild',
+            'ean' => '0045496420123',
+            'region' => 'PAL-DE',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertSee('Posible coincidencia por título');
+        $response->assertSee('PAL-DE');
+        $response->assertSee('EAN 0045496420123');
+    }
+
     public function test_scanning_an_ean_not_in_the_collection_says_so_and_still_shows_prices(): void
     {
         Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
