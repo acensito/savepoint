@@ -161,4 +161,6 @@
             </div>
         @endforeach
     </div>
+
+    <p class="mt-10 text-center text-[11px] text-slate-600 tabular-nums" title="Versión de Savepoint">v{{ config('app.version') }}</p>
 @endsection

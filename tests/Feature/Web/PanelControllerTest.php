@@ -20,6 +20,17 @@ class PanelControllerTest extends TestCase
         $this->get('/panel')->assertRedirect('/login');
     }
 
+    public function test_panel_shows_the_app_version(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/panel')
+            ->assertOk()
+            ->assertSee('v'.config('app.version'));
+
+        $this->assertMatchesRegularExpression('/^\d{4}\.\d{2}\.\d{2}$/', config('app.version'));
+    }
+
     public function test_panel_links_to_import_export_trash_and_profile(): void
     {
         $user = User::factory()->create();
