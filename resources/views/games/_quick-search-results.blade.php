@@ -7,13 +7,19 @@
     <p class="px-4 py-10 text-center text-sm text-slate-500">Sin resultados con los filtros seleccionados.</p>
 @elseif($games->isEmpty())
     @include('games._quick-search-scan')
-    <div class="px-4 py-4 text-center">
-        <p class="text-sm text-slate-500">
-            {{ $isEan ? 'Ningún juego con ese código de barras en tu colección.' : "Sin resultados para «{$query}»." }}
-        </p>
-    </div>
+    @if(!($isEan && $scanMatch))
+        <div class="px-4 py-4 text-center">
+            <p class="text-sm text-slate-500">
+                {{ $isEan ? 'Ningún juego con ese código de barras en tu colección.' : "Sin resultados para «{$query}»." }}
+            </p>
+        </div>
+    @endif
 
-    @if(!empty($externalResults))
+    {{-- Con un EAN reconocido, la ficha de escaneo ya trae los precios y el
+         botón de alta: la lista de sugerencias solo repetiría lo mismo. --}}
+    @if($isEan && $scanMatch)
+        {{-- nada más: el alta está en la propia ficha --}}
+    @elseif(!empty($externalResults))
         <p class="px-4 pb-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Sugerencias de CEX</p>
         @include('games._quick-search-cex-results')
     @else
@@ -23,13 +29,15 @@
         <p class="px-4 pb-4 text-center text-xs text-slate-500">Prueba a acortar el título o revisar cómo está escrito.</p>
     @endif
 
-    <div class="px-4 py-3 {{ !empty($externalResults) ? 'border-t border-slate-800' : '' }} text-center">
-        <a href="{{ route('web.games.create', $isEan ? ['ean' => $query] : ['title' => $query]) }}"
-            class="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-400 hover:text-indigo-300">
-            <x-gicon name="add_circle" class="text-[16px]" />
-            Dar de alta «{{ $query }}» a mano
-        </a>
-    </div>
+    @unless($isEan && $scanMatch)
+        <div class="px-4 py-3 {{ !empty($externalResults) ? 'border-t border-slate-800' : '' }} text-center">
+            <a href="{{ route('web.games.create', $isEan ? ['ean' => $query] : ['title' => $query]) }}"
+                class="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-400 hover:text-indigo-300">
+                <x-gicon name="add_circle" class="text-[16px]" />
+                Dar de alta «{{ $query }}» a mano
+            </a>
+        </div>
+    @endunless
 @else
     @include('games._quick-search-scan')
     <ul class="py-2">
@@ -60,7 +68,7 @@
         @endforeach
     </ul>
 
-    @if(!empty($externalResults))
+    @if(!empty($externalResults) && !($isEan && $scanMatch))
         {{-- Ya hay coincidencias en la colección (arriba): esto es solo un
              complemento por si se trata de una entrega nueva a añadir, ya
              recortado a un par y sin repetir títulos ya poseídos (ver

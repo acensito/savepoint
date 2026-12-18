@@ -40,6 +40,15 @@
             <p class="mt-3 text-xs text-slate-500">CEX no muestra precios para este producto.</p>
         @endif
 
+        {{-- Alta con los datos de CEX; con el código escaneado, no el de CEX,
+             que puede ser el de otra región. Disponible también si ya lo
+             tienes (otra copia/edición). --}}
+        <a href="{{ route('web.games.create', array_filter(['title' => $scanMatch->title, 'ean' => $query, 'cover_url' => $scanMatch->coverUrl])) }}"
+            class="mt-3 inline-flex items-center gap-1.5 {{ $games->isEmpty() ? 'bg-(--color-navbar) text-white hover:bg-(--color-navbar-hover)' : 'bg-slate-800 text-slate-200 hover:bg-slate-700' }} px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+            <x-gicon name="add_circle" class="text-[16px]" />
+            {{ $games->isEmpty() ? 'Dar de alta' : 'Dar de alta otra copia' }}
+        </a>
+
         @if($games->isEmpty() && $titleMatches->isNotEmpty())
             <ul class="mt-3 -mx-4 border-t border-slate-800 pt-1">
                 @foreach($titleMatches as $game)
