@@ -229,18 +229,26 @@ class Game extends Model
     // ==========================================
 
     /**
-     * Coincidencia por título (parcial, sin distinguir mayúsculas) o EAN
-     * (exacto). Mismo criterio usado por el buscador de la colección
-     * (GameCollectionQuery::query) y por el Ctrl+K (SearchController::quick).
+     * Coincidencia por título (cada palabra escrita debe aparecer en él, en
+     * cualquier orden y sin distinguir mayúsculas) o EAN (exacto): "zelda
+     * wild" encuentra "The Legend of Zelda: Breath of the Wild". Mismo
+     * criterio en el buscador de la colección (GameCollectionQuery::query),
+     * el Ctrl+K (SearchController::quick), la lista de deseos, la papelera
+     * y la API.
      *
      * @param  Builder<Game>  $query
      * @return Builder<Game>
      */
     public function scopeSearch(Builder $query, string $term): Builder
     {
-        return $query->where(function (Builder $q) use ($term) {
-            $q->whereLike('title', '%'.$term.'%', caseSensitive: false)
-                ->orWhere('ean', $term);
+        $words = preg_split('/\s+/', trim($term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return $query->where(function (Builder $q) use ($term, $words) {
+            $q->where(function (Builder $title) use ($words) {
+                foreach ($words as $word) {
+                    $title->whereLike('title', '%'.$word.'%', caseSensitive: false);
+                }
+            })->orWhere('ean', $term);
         });
     }
 
