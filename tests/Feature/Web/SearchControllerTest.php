@@ -368,6 +368,35 @@ class SearchControllerTest extends TestCase
         $response->assertDontSee('Sugerencias de CEX');
     }
 
+    public function test_quick_search_matches_several_words_in_any_order_not_only_the_exact_phrase(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => []], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'The Legend of Zelda: Breath of the Wild']);
+        Game::factory()->for($user)->create(['title' => 'Hollow Knight']);
+
+        foreach (['zelda wild', 'WILD   zelda', 'breath legend'] as $q) {
+            $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => $q]));
+            $response->assertSee('Breath of the Wild');
+            $response->assertDontSee('Hollow Knight');
+        }
+
+        $this->actingAs($user)->get(route('web.search.quick', ['q' => 'zelda knight']))
+            ->assertDontSee('Breath of the Wild')
+            ->assertDontSee('Hollow Knight');
+    }
+
+    public function test_collection_search_matches_several_words_in_any_order(): void
+    {
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'The Legend of Zelda: Breath of the Wild']);
+        Game::factory()->for($user)->create(['title' => 'Hollow Knight']);
+
+        $this->actingAs($user)->get(route('web.games.index', ['q' => 'wild zelda']))
+            ->assertSee('Breath of the Wild')
+            ->assertDontSee('Hollow Knight');
+    }
+
     public function test_scan_title_match_ignores_wishlist_games(): void
     {
         Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);

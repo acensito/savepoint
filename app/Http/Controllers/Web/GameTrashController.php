@@ -42,10 +42,7 @@ class GameTrashController extends Controller
                 'platform.manufacturer:id,bg_color,text_color,border_color',
             ])
             ->when($query !== '', function ($q) use ($query) {
-                $q->where(function ($sub) use ($query) {
-                    $sub->whereLike('title', '%'.$query.'%', caseSensitive: false)
-                        ->orWhere('ean', $query);
-                });
+                $q->search($query);
             })
             ->when($platformId !== '', fn ($q) => $q->where('platform_id', $platformId))
             ->orderByDesc('deleted_at')

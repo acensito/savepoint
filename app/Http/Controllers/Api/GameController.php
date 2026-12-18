@@ -34,10 +34,7 @@ class GameController extends Controller
         $games = Game::where('user_id', auth()->id())
             ->with('platform')
             ->when($query !== '', function ($q) use ($query) {
-                $q->where(function ($sub) use ($query) {
-                    $sub->whereLike('title', '%'.$query.'%', caseSensitive: false)
-                        ->orWhere('ean', $query);
-                });
+                $q->search($query);
             })
             ->when($platformId !== '', fn ($q) => $q->where('platform_id', $platformId))
             ->when($playStatus !== '', fn ($q) => $q->where('play_status', $playStatus))
