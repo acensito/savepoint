@@ -211,4 +211,196 @@ class SearchControllerTest extends TestCase
         $response->assertDontSee(route('web.games.show', $game->id), false);
         $response->assertSee('Sin resultados para');
     }
+
+    /**
+     * Hit de CEX con los tres precios, tal como los devuelve su índice
+     * (los "...Calculated" son los de compra; los planos vienen a 0).
+     *
+     * @return array<string, mixed>
+     */
+    private function zeldaHit(): array
+    {
+        return [
+            'boxName' => 'Legend of Zelda: Breath of the Wild',
+            'boxId' => '045496420079',
+            'categoryFriendlyName' => 'Switch Juegos',
+            'sellPrice' => 48,
+            'exchangePriceCalculated' => 29,
+            'cashPriceCalculated' => 21,
+            'cashBuyPrice' => 0,
+            'exchangePrice' => 0,
+            'boxSaleAllowed' => 1,
+            'boxBuyAllowed' => 1,
+        ];
+    }
+
+    public function test_scanning_an_ean_of_an_owned_game_shows_it_is_owned_with_the_three_cex_prices(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Zelda BOTW', 'ean' => '045496420079']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertOk();
+        $response->assertSee('Lo tienes en tu colección');
+        $response->assertSee('Venta en tienda');
+        $response->assertSee('48,00 €');
+        $response->assertSee('Compra en vale');
+        $response->assertSee('29,00 €');
+        $response->assertSee('Compra en efectivo');
+        $response->assertSee('21,00 €');
+    }
+
+    public function test_scanning_an_ean13_with_a_leading_zero_still_finds_the_upc_in_cex_and_the_owned_game(): void
+    {
+        // CEX y la colección guardan el UPC de 12 dígitos; el escáner lo lee
+        // como EAN-13 con un 0 delante, que CEX no encuentra.
+        Http::fake(function ($request) {
+            $hits = str_contains($request->body(), '045496420079') && ! str_contains($request->body(), '0045496420079')
+                ? [$this->zeldaHit()]
+                : [];
+
+            return Http::response(['hits' => $hits], 200);
+        });
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Zelda BOTW', 'ean' => '045496420079']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '0045496420079']));
+
+        $response->assertOk();
+        $response->assertSee('Lo tienes en tu colección');
+        $response->assertSee('48,00 €');
+    }
+
+    public function test_scanning_an_owned_ean_cex_does_not_know_falls_back_to_the_owned_title_for_prices(): void
+    {
+        Http::fake(function ($request) {
+            $hits = str_contains($request->body(), 'Zelda') ? [$this->zeldaHit()] : [];
+
+            return Http::response(['hits' => $hits], 200);
+        });
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Zelda Breath of the Wild', 'ean' => '9999999999999']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '9999999999999']));
+
+        $response->assertOk();
+        $response->assertSee('Lo tienes en tu colección');
+        $response->assertSee('48,00 €');
+    }
+
+    public function test_scanning_an_ean_finds_a_game_added_without_ean_by_similar_title(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        $game = Game::factory()->for($user)->create(['title' => 'ZELDA BREATH OF THE WILD', 'ean' => null]);
+        Game::factory()->for($user)->create(['title' => 'Hollow Knight', 'ean' => null]);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertOk();
+        $response->assertSee('Posible coincidencia por título');
+        $response->assertSee(route('web.games.show', $game->id), false);
+        $response->assertDontSee('Hollow Knight');
+        $response->assertSee('48,00 €');
+    }
+
+    public function test_scanning_another_regions_ean_finds_the_owned_copy_by_title_and_shows_its_region(): void
+    {
+        // El EAN escaneado es el de la edición PAL-UK; la copia que se tiene
+        // es la PAL-DE, con otro EAN: solo se puede reconocer por título.
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create([
+            'title' => 'Zelda Breath of the Wild',
+            'ean' => '0045496420123',
+            'region' => 'PAL-DE',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertSee('Posible coincidencia por título');
+        $response->assertSee('PAL-DE');
+        $response->assertSee('EAN 0045496420123');
+    }
+
+    public function test_scanning_an_ean_not_in_the_collection_says_so_and_still_shows_prices(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Hollow Knight', 'ean' => null]);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertOk();
+        $response->assertSee('No lo tienes en tu colección');
+        $response->assertDontSee('Posible coincidencia por título');
+        $response->assertSee('48,00 €');
+    }
+
+    public function test_scan_card_offers_to_add_the_game_with_cex_data_and_no_duplicate_suggestions(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertOk();
+        $response->assertSee('No lo tienes en tu colección');
+        $response->assertSee('Dar de alta');
+        $response->assertSee(e(route('web.games.create', ['title' => 'Legend of Zelda: Breath of the Wild', 'ean' => '045496420079'])), false);
+        $response->assertDontSee('Sugerencias de CEX');
+        $response->assertDontSee('a mano');
+        $response->assertDontSee('js-cex-result', false);
+    }
+
+    public function test_scan_card_of_an_owned_game_offers_adding_another_copy(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Zelda BOTW', 'ean' => '045496420079']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertSee('Lo tienes en tu colección');
+        $response->assertSee('Dar de alta otra copia');
+        $response->assertDontSee('Sugerencias de CEX');
+    }
+
+    public function test_scan_title_match_ignores_wishlist_games(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'ZELDA BREATH OF THE WILD', 'ean' => null, 'status' => 'wishlist']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertSee('No lo tienes en tu colección');
+    }
+
+    public function test_scan_shows_a_dash_for_prices_cex_does_not_offer(): void
+    {
+        $hit = $this->zeldaHit();
+        $hit['boxBuyAllowed'] = 0;
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$hit]], 200)]);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '045496420079']));
+
+        $response->assertSee('48,00 €');
+        $response->assertDontSee('29,00 €');
+        $response->assertDontSee('21,00 €');
+    }
+
+    public function test_a_text_search_does_not_show_the_scan_card(): void
+    {
+        Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => 'Zelda']));
+
+        $response->assertDontSee('Venta en tienda');
+        $response->assertDontSee('No lo tienes en tu colección');
+    }
 }

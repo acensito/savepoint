@@ -17,5 +17,6 @@ final class GameLookupResult
         public readonly ?string $ean = null,
         public readonly ?string $coverUrl = null,
         public readonly ?string $platform = null,
+        public readonly ?CexPrices $prices = null,
     ) {}
 }

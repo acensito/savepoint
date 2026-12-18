@@ -385,6 +385,10 @@ Historial de cambios en [`CHANGELOG.md`](CHANGELOG.md).
 - **Escaneo de código de barras** con la cámara desde la propia búsqueda rápida: detecta el EAN y lo vuelca en el
   buscador, enlazando con las sugerencias de CEX si el juego todavía no está en tu colección. Necesita HTTPS para
   acceder a la cámara fuera de `localhost` (ver [Desplegar para uso propio](#desplegar-para-uso-propio)).
+  Al escanear, una ficha indica qué producto es según CEX, si ya lo tienes (por EAN o, cuando el alta no llevaba EAN,
+  por un título parecido, presentado como "posible coincidencia" para que lo confirmes) y sus **precios en CEX**: venta
+  en tienda, compra en vale y compra en efectivo. Un precio que CEX no ofrece (p. ej. no compra ese título) sale como
+  "—". Las sugerencias de CEX de cualquier búsqueda muestran también esos precios.
 - **Instalable como PWA**: manifest (`public/manifest.json`) y service worker (`public/sw.js`, cache-first solo para los
   assets versionados de Vite) para poder "añadir a pantalla de inicio" en móvil y abrirla como app aparte. Igual que el
   escaneo de código de barras, el service worker solo se registra en HTTPS o `localhost`.

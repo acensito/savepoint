@@ -1506,7 +1506,18 @@ function initExternalResultPreview() {
             const preview = document.getElementById('cex-preview');
             if (!preview) return;
 
-            const {title, ean, cover, platform} = resultBtn.dataset;
+            const {title, ean, cover, platform, priceSell, priceExchange, priceCash} = resultBtn.dataset;
+
+            // Precios de CEX (venta en tienda / compra en vale / compra en
+            // efectivo): vacíos cuando CEX no los ofrece, y entonces no se
+            // pinta nada en vez de un 0 que parecería un precio real.
+            const pricesEl = preview.querySelector('#cex-preview-prices');
+            const money = (value) => (value ? `${Number(value).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2})} €` : '—');
+            const hasPrices = Boolean(priceSell || priceExchange || priceCash);
+            pricesEl.textContent = hasPrices
+                ? `Tienda ${money(priceSell)} · Vale ${money(priceExchange)} · Efectivo ${money(priceCash)}`
+                : '';
+            pricesEl.classList.toggle('hidden', !hasPrices);
 
             preview.querySelector('#cex-preview-title').textContent = title || '';
             preview.querySelector('#cex-preview-ean').textContent = ean ? `EAN ${ean}` : '';
