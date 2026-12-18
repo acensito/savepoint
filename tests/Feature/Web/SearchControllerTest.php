@@ -252,6 +252,44 @@ class SearchControllerTest extends TestCase
         $response->assertSee('21,00 €');
     }
 
+    public function test_scanning_an_ean13_with_a_leading_zero_still_finds_the_upc_in_cex_and_the_owned_game(): void
+    {
+        // CEX y la colección guardan el UPC de 12 dígitos; el escáner lo lee
+        // como EAN-13 con un 0 delante, que CEX no encuentra.
+        Http::fake(function ($request) {
+            $hits = str_contains($request->body(), '045496420079') && ! str_contains($request->body(), '0045496420079')
+                ? [$this->zeldaHit()]
+                : [];
+
+            return Http::response(['hits' => $hits], 200);
+        });
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Zelda BOTW', 'ean' => '045496420079']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '0045496420079']));
+
+        $response->assertOk();
+        $response->assertSee('Lo tienes en tu colección');
+        $response->assertSee('48,00 €');
+    }
+
+    public function test_scanning_an_owned_ean_cex_does_not_know_falls_back_to_the_owned_title_for_prices(): void
+    {
+        Http::fake(function ($request) {
+            $hits = str_contains($request->body(), 'Zelda') ? [$this->zeldaHit()] : [];
+
+            return Http::response(['hits' => $hits], 200);
+        });
+        $user = User::factory()->create();
+        Game::factory()->for($user)->create(['title' => 'Zelda Breath of the Wild', 'ean' => '9999999999999']);
+
+        $response = $this->actingAs($user)->get(route('web.search.quick', ['q' => '9999999999999']));
+
+        $response->assertOk();
+        $response->assertSee('Lo tienes en tu colección');
+        $response->assertSee('48,00 €');
+    }
+
     public function test_scanning_an_ean_finds_a_game_added_without_ean_by_similar_title(): void
     {
         Http::fake(['search.webuy.io/*' => Http::response(['hits' => [$this->zeldaHit()]], 200)]);

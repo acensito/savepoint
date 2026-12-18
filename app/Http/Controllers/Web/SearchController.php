@@ -61,6 +61,12 @@ class SearchController extends Controller
         $playStatus = (string) $request->input('play_status', '');
         $hasFilters = $platformId !== '' || $playStatus !== '';
 
+        // Un mismo producto circula con el código en varias longitudes (UPC-A
+        // de 12 dígitos, EAN-13 con un 0 delante...) según lo que lea el
+        // escáner o cómo se guardase; CEX solo lo encuentra con la suya.
+        $isEan = ctype_digit($query) && strlen($query) >= 8;
+        $codes = $isEan ? $this->barcodeVariants($query) : [$query];
+
         $games = ($query === '' && ! $hasFilters)
             ? collect()
             : Game::where('user_id', auth()->id())
@@ -69,7 +75,12 @@ class SearchController extends Controller
                     'platform:id,name,label,bg_color,text_color,border_color,manufacturer_id',
                     'platform.manufacturer:id,bg_color,text_color,border_color',
                 ])
-                ->when($query !== '', fn ($q) => $q->search($query))
+                ->when($query !== '', fn ($q) => $q->where(function ($w) use ($query, $isEan, $codes) {
+                    $w->search($query);
+                    if ($isEan) {
+                        $w->orWhereIn('ean', $codes);
+                    }
+                }))
                 ->when($platformId !== '', fn ($q) => $q->where('platform_id', $platformId))
                 ->when($playStatus !== '', fn ($q) => $q->where('play_status', $playStatus))
                 // Ajuste "Excluir la wishlist" de Ajustes (ver
@@ -87,11 +98,10 @@ class SearchController extends Controller
                 ->limit(self::MAX_RESULTS)
                 ->get();
 
-        // Un código escaneado (o tecleado) que parece un EAN/UPC real, para
-        // decidir qué campo del alta de juego rellenar cuando no hay
-        // resultados: EAN si parece un código de barras, título en cualquier
-        // otro caso.
-        $isEan = ctype_digit($query) && strlen($query) >= 8;
+        // $isEan (calculado arriba): un código escaneado (o tecleado) que
+        // parece un EAN/UPC real, para decidir qué campo del alta de juego
+        // rellenar cuando no hay resultados: EAN si parece un código de
+        // barras, título en cualquier otro caso.
 
         // Solo tiene sentido consultar CEX por texto: no hay forma de buscar
         // ahí "juegos de PS2 pendientes de jugar", solo título/EAN. Se
@@ -99,9 +109,15 @@ class SearchController extends Controller
         // locales (#108: antes, tener "Resident Evil" y "Resident Evil 2" ya
         // en la colección dejaba sin sugerencias de CEX al buscar para dar de
         // alta "Resident Evil 3").
-        $externalResults = $query !== '' && mb_strlen($query) >= self::MIN_EXTERNAL_QUERY_LENGTH
-            ? $this->gameLookup->search($query)
-            : [];
+        $externalResults = [];
+        if ($query !== '' && mb_strlen($query) >= self::MIN_EXTERNAL_QUERY_LENGTH) {
+            foreach ($codes as $code) {
+                $externalResults = $this->gameLookup->search($code);
+                if ($externalResults !== []) {
+                    break;
+                }
+            }
+        }
 
         // Escaneo de un EAN: la ficha de precios sale del resultado de CEX que
         // corresponde a ese código (antes de que el filtro de más abajo
@@ -109,8 +125,16 @@ class SearchController extends Controller
         // interesa aquí). Si no hay ninguno con ese EAN exacto, el primero
         // es lo más parecido que CEX ha devuelto para el código.
         $scanMatch = $isEan
-            ? (collect($externalResults)->first(fn (GameLookupResult $r) => $r->ean === $query) ?? ($externalResults[0] ?? null))
+            ? (collect($externalResults)->first(fn (GameLookupResult $r) => in_array($r->ean, $codes, true)) ?? ($externalResults[0] ?? null))
             : null;
+
+        // CEX no conoce ese código pero el juego sí está en la colección: se
+        // busca por su título para poder enseñar igualmente los precios.
+        if ($isEan && $scanMatch === null && $games->isNotEmpty()) {
+            $ownedTitle = $games->first()->title;
+            $scanMatch = collect($this->gameLookup->search($ownedTitle))
+                ->first(fn (GameLookupResult $r) => $this->titleMatcher->matches($ownedTitle, $r->title));
+        }
 
         // El EAN cambia según la región/edición (PAL-ES, PAL-DE, PAL-UK...) y
         // muchas altas ni lo llevan (CSV, alta rápida): un escaneo puede no
@@ -151,6 +175,29 @@ class SearchController extends Controller
         return view('games._quick-search-results', compact(
             'games', 'query', 'isEan', 'externalResults', 'hasFilters', 'viewAllUrl', 'scanMatch', 'titleMatches',
         ));
+    }
+
+    /**
+     * Longitudes con las que puede aparecer el mismo código de barras
+     * (8, 12 o 13 dígitos, rellenando con ceros por la izquierda), el
+     * original primero.
+     *
+     * @return array<int, string>
+     */
+    private function barcodeVariants(string $code): array
+    {
+        $stripped = ltrim($code, '0');
+        $variants = [$code];
+
+        if ($stripped !== '') {
+            foreach ([8, 12, 13] as $length) {
+                if (strlen($stripped) <= $length) {
+                    $variants[] = str_pad($stripped, $length, '0', STR_PAD_LEFT);
+                }
+            }
+        }
+
+        return array_values(array_unique($variants));
     }
 
     /**
