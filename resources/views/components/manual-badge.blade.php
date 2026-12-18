@@ -13,6 +13,10 @@
     <span {{ $attributes->merge(['class' => 'font-semibold text-emerald-400']) }}>CON FOLLETO</span>
 @elseif($status === 'missing')
     <span {{ $attributes->merge(['class' => 'font-semibold text-amber-400']) }}>FALTA</span>
+@elseif($status === 'not_included')
+    {{-- La edición nunca trajo manual: no es un defecto, así que en gris neutro
+         en vez del ámbar de "FALTA". --}}
+    <span {{ $attributes->merge(['class' => 'font-semibold text-slate-400']) }}>NO INCLUIDO</span>
 @elseif($showDash)
     <span {{ $attributes->merge(['class' => 'text-slate-500']) }}>—</span>
 @endif
