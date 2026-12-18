@@ -16,6 +16,14 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | Versión de la aplicación (AAAA.MM.DD de la última publicación): se muestra
+    | de forma discreta en el panel de control para saber qué se está ejecutando.
+    | Se sube a mano al preparar una versión, junto a la entrada del CHANGELOG.
+    */
+
+    'version' => '2026.12.18',
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
